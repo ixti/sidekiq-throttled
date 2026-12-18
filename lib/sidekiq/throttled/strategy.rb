@@ -16,12 +16,13 @@ module Sidekiq
       # :schedule means schedule enqueueing the job for a later time when we expect to have capacity
       VALID_VALUES_FOR_REQUEUE_WITH = %i[enqueue schedule].freeze
 
-      # Metadata keys from the original job message that should be preserved across reschedule.
+      # Keys from the original job message that are carried over to the rescheduled job.
+      # - "args"      : Job arguments
       # - "bid"       : Sidekiq Pro batch ID (required for batch callback tracking)
       # - "callbacks" : Sidekiq Pro batch callback definitions
       # - "tags"      : Sidekiq job tags
       # - "wrapped"   : ActiveJob wrapped class name
-      PRESERVED_METADATA_KEYS = %w[bid callbacks tags wrapped].freeze
+      PRESERVED_METADATA_KEYS = %w[args bid callbacks tags wrapped].freeze
 
       # @!attribute [r] concurrency
       #   @return [Strategy::Concurrency, nil]
@@ -184,25 +185,16 @@ module Sidekiq
       # Preserves additional metadata from the original job message (e.g. "bid" for Sidekiq Pro
       # batches, "tags", "wrapped" for ActiveJob) so that batch callbacks, tracing, and other
       # middleware-injected context survive the reschedule.
-      def reschedule_throttled(work, target_queue) # rubocop:disable Metrics/AbcSize, Metrics/MethodLength
+      def reschedule_throttled(work, target_queue) # rubocop:disable Metrics/AbcSize
         target_queue = target_queue.delete_prefix("queue:")
         message      = JSON.parse(work.job)
         job_class    = message.fetch("wrapped") { message.fetch("class") { return false } }
 
-        interval = retry_in(work)
-        at       = Time.now.to_f + interval.to_f
+        item = message.slice(*PRESERVED_METADATA_KEYS)
 
-        item = {
-          "class" => Object.const_get(job_class),
-          "args"  => message["args"],
-          "queue" => target_queue,
-          "at"    => at
-        }
-
-        # Preserve known metadata keys from the original job
-        PRESERVED_METADATA_KEYS.each do |key|
-          item[key] = message[key] if message.key?(key)
-        end
+        item["class"] = Object.const_get(job_class)
+        item["queue"] = target_queue
+        item["at"]    = Time.now.to_f + retry_in(work).to_f
 
         # Re-enqueue the job to the target queue at another time as a NEW unit of work
         # AND THEN mark this work as done, so SuperFetch doesn't think this instance is orphaned.
