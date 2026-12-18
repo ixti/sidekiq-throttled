@@ -20,9 +20,10 @@ module Sidekiq
       # - "args"      : Job arguments
       # - "bid"       : Sidekiq Pro batch ID (required for batch callback tracking)
       # - "callbacks" : Sidekiq Pro batch callback definitions
+      # - "retry"     : Retry option (an ActiveJob's sidekiq_options are not read again for the rebuilt job)
       # - "tags"      : Sidekiq job tags
       # - "wrapped"   : ActiveJob wrapped class name
-      PRESERVED_METADATA_KEYS = %w[args bid callbacks tags wrapped].freeze
+      PRESERVED_METADATA_KEYS = %w[args bid callbacks retry tags wrapped].freeze
 
       # @!attribute [r] concurrency
       #   @return [Strategy::Concurrency, nil]

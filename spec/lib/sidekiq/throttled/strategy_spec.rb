@@ -700,6 +700,7 @@ RSpec.describe Sidekiq::Throttled::Strategy do
             job_data = JSON.parse(work.job).merge(
               "bid"       => "batch-123",
               "callbacks" => { "success" => ["MyCallback"] },
+              "retry"     => 5,
               "tags"      => ["critical"],
               "wrapped"   => "ThrottledTestJob"
             )
@@ -715,6 +716,7 @@ RSpec.describe Sidekiq::Throttled::Strategy do
             expect(JSON.parse(item)).to include(
               "bid"       => "batch-123",
               "callbacks" => { "success" => ["MyCallback"] },
+              "retry"     => 5,
               "tags"      => ["critical"],
               "wrapped"   => "ThrottledTestJob",
               "class"     => "ThrottledTestJob",
@@ -1084,6 +1086,7 @@ RSpec.describe Sidekiq::Throttled::Strategy do
             job_data = JSON.parse(work.job).merge(
               "bid"       => "batch-xyz",
               "callbacks" => { "success" => ["MyCallback"] },
+              "retry"     => 5,
               "tags"      => ["important"],
               "wrapped"   => "ThrottledTestJob"
             )
@@ -1099,6 +1102,7 @@ RSpec.describe Sidekiq::Throttled::Strategy do
             expect(JSON.parse(item)).to include(
               "bid"       => "batch-xyz",
               "callbacks" => { "success" => ["MyCallback"] },
+              "retry"     => 5,
               "tags"      => ["important"],
               "wrapped"   => "ThrottledTestJob",
               "class"     => "ThrottledTestJob",
