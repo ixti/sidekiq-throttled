@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Fix NaN delay of concurrency throttled jobs with a limit of 0, or an average
+  duration of less than a second. With `requeue: { with: :schedule }` such jobs
+  were lost
+  [#260](https://github.com/ixti/sidekiq-throttled/pull/260).
+
 
 ## [2.1.0] - 2026-01-20
 

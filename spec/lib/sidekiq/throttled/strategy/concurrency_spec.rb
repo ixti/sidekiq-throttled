@@ -146,6 +146,54 @@ RSpec.describe Sidekiq::Throttled::Strategy::Concurrency do
       end
     end
 
+    context "when average job duration is less than a second" do
+      subject(:strategy) { described_class.new :fast_job_test, limit: 5, avg_job_duration: 0.5 }
+
+      before { 15.times { |a_jid| strategy.throttled? a_jid } }
+
+      it "takes the explicit job duration into account" do
+        expect(subject.retry_in(jid)).to be_between(0.1, 10 * 0.5 / 5)
+      end
+
+      context "with an explicit lost job threshold" do
+        subject(:strategy) { described_class.new :fast_job_test, limit: 5, avg_job_duration: 0.5, lost_job_threshold: 10 }
+
+        it "takes the explicit job duration into account" do
+          expect(subject.retry_in(jid)).to be_between(0.1, 10 * 0.5 / 5)
+        end
+      end
+    end
+
+    context "when lost job threshold is less than 3 seconds" do
+      subject(:strategy) { described_class.new :fast_job_test, limit: 5, lost_job_threshold: 2 }
+
+      before { 15.times { |a_jid| strategy.throttled? a_jid } }
+
+      it "uses a third of it as job duration" do
+        expect(subject.retry_in(jid)).to be_between(0.1, 10 * (2 / 3.0) / 5)
+      end
+    end
+
+    context "when limit is 0" do
+      subject(:strategy) { described_class.new :paused_job_test, limit: 0, max_delay: 60 }
+
+      it "tells us to wait for max_delay" do
+        strategy.throttled? jid
+
+        expect(subject.retry_in(jid)).to eq 60
+      end
+    end
+
+    context "when max_delay is 0 and there is no backlog" do
+      subject(:strategy) { described_class.new :eager_job_test, limit: 1, max_delay: 0 }
+
+      it "tells us we do not need to wait" do
+        strategy.throttled? "running-job"
+
+        expect(subject.retry_in(jid)).to eq 0
+      end
+    end
+
     context "when jobs that don't get subtracted backlog size because of a bug or something crashed" do
       before { 15.times { |a_jid| strategy.throttled? a_jid } }
 
