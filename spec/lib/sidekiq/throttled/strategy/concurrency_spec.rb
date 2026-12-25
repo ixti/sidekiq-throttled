@@ -156,7 +156,9 @@ RSpec.describe Sidekiq::Throttled::Strategy::Concurrency do
       end
 
       context "with an explicit lost job threshold" do
-        subject(:strategy) { described_class.new :fast_job_test, limit: 5, avg_job_duration: 0.5, lost_job_threshold: 10 }
+        subject(:strategy) do
+          described_class.new :fast_job_test, limit: 5, avg_job_duration: 0.5, lost_job_threshold: 10
+        end
 
         it "takes the explicit job duration into account" do
           expect(subject.retry_in(jid)).to be_between(0.1, 10 * 0.5 / 5)
