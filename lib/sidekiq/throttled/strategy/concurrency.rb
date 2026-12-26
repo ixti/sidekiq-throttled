@@ -26,7 +26,7 @@ module Sidekiq
         # @param [#to_s] strategy_key
         # @param [#to_i, #call] limit Amount of allowed concurrent jobs
         #   per processors running for given key.
-        # @param [#to_i] avg_job_duration Average number of seconds needed
+        # @param [#to_f] avg_job_duration Average number of seconds needed
         #   to complete a job of this type. Default: 300 or 1/3 of lost_job_threshold
         # @param [#to_i] lost_job_threshold Seconds to wait before considering
         #   a job lost or dead. Default: 900 or 3 * avg_job_duration
@@ -69,6 +69,7 @@ module Sidekiq
         def retry_in(_jid, *job_args)
           job_limit = limit(job_args)
           return 0.0 if !job_limit || count(*job_args) < job_limit
+          return @max_delay.to_f if job_limit <= 0 || @max_delay <= 0
 
           (estimated_backlog_size(job_args, job_limit) * @avg_job_duration / job_limit)
             .then { |delay_sec| @max_delay * (1 - Math.exp(-delay_sec / @max_delay)) } # limit to max_delay
@@ -114,11 +115,11 @@ module Sidekiq
 
         def interp_duration_args(avg_job_duration, lost_job_threshold)
           if avg_job_duration && lost_job_threshold
-            [avg_job_duration.to_i, lost_job_threshold.to_i]
+            [avg_job_duration.to_f, lost_job_threshold.to_i]
           elsif avg_job_duration && lost_job_threshold.nil?
-            [avg_job_duration.to_i, avg_job_duration.to_i * 3]
+            [avg_job_duration.to_f, (avg_job_duration.to_f * 3).ceil]
           elsif avg_job_duration.nil? && lost_job_threshold
-            [lost_job_threshold.to_i / 3, lost_job_threshold.to_i]
+            [lost_job_threshold.to_i / 3.0, lost_job_threshold.to_i]
           else
             [300, 900]
           end
